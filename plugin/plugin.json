@@ -1,0 +1,11 @@
+{
+  "name": "excalidraw-board",
+  "displayName": "Excalidraw Board",
+  "description": "Bidirectional Excalidraw whiteboard in Antigravity's side pane: draw wireframes, flowcharts, and module I/O contract diagrams collaboratively with full read/write sync.",
+  "version": "1.0.0",
+  "suggestedPrompts": [
+    "Draw a flowchart in the side-pane Excalidraw board",
+    "Diagram the module Input/Output contracts in Excalidraw",
+    "Read my latest edits on the Excalidraw board and summarize the changes"
+  ]
+}
