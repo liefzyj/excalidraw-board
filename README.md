@@ -79,6 +79,8 @@ cp plugin/mcp_config.example.json ~/.gemini/config/plugins/excalidraw-board/mcp_
 cp plugin/skills/excalidraw-board/SKILL.md ~/.gemini/config/plugins/excalidraw-board/skills/excalidraw-board/SKILL.md
 ```
 
+Whenever you open the whiteboard, the server automatically discovers your Antigravity projects live from `~/.gemini/config/projects/*.json` (using each project's configured display name), so newly created projects appear immediately in **Select Project** with zero hooks or manual registration.
+
 Edit `~/.gemini/config/plugins/excalidraw-board/mcp_config.json` and replace `/ABSOLUTE/PATH/TO/excalidraw-board` with the actual cloned directory (and use the absolute path to `node`, e.g., `/opt/homebrew/bin/node`, if `node` is not in the default GUI `PATH`):
 
 ```json

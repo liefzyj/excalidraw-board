@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const MAX_CHECKPOINTS = 10;
 const MAX_PROJECTS = 20;
@@ -45,6 +46,12 @@ export function createStorage({
   const ACTIVE_FILE = path.join(DATA_DIR, "active.json");
   const PROJECTS_FILE = path.join(DATA_DIR, "projects.json");
   const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
+  const ANTIGRAVITY_PROJECTS_DIR = path.join(
+    os.homedir(),
+    ".gemini",
+    "config",
+    "projects"
+  );
   const DEFAULT_GLOBAL_BOARDS_DIR = path.join(
     os.homedir(),
     "Documents",
@@ -246,11 +253,102 @@ export function createStorage({
     }
   }
 
+  function extractFolderPath(candidate) {
+    if (!candidate || typeof candidate !== "string") return null;
+    const trimmed = candidate.trim();
+    if (!trimmed) return null;
+    try {
+      const rawPath = trimmed.startsWith("file://")
+        ? fileURLToPath(trimmed)
+        : expandHome(trimmed);
+      const resolved = path.resolve(rawPath);
+      if (resolved === "/" || resolved === path.resolve(os.homedir())) return null;
+      if (!fs.statSync(resolved).isDirectory()) return null;
+      return resolved;
+    } catch {
+      return null;
+    }
+  }
+
+  function readAntigravityProjects() {
+    if (!fs.existsSync(ANTIGRAVITY_PROJECTS_DIR)) return [];
+    let files = [];
+    try {
+      files = fs
+        .readdirSync(ANTIGRAVITY_PROJECTS_DIR, { withFileTypes: true })
+        .filter((ent) => ent.isFile() && ent.name.endsWith(".json"))
+        .map((ent) => {
+          const full = path.join(ANTIGRAVITY_PROJECTS_DIR, ent.name);
+          let mtimeMs = 0;
+          try {
+            mtimeMs = fs.statSync(full).mtimeMs;
+          } catch {}
+          return { full, mtimeMs };
+        })
+        .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    } catch {
+      return [];
+    }
+
+    const result = [];
+    const seen = new Set();
+    for (const f of files) {
+      let parsed;
+      try {
+        parsed = JSON.parse(fs.readFileSync(f.full, "utf-8"));
+      } catch {
+        continue;
+      }
+      const resources = Array.isArray(parsed?.projectResources?.resources)
+        ? parsed.projectResources.resources
+        : [];
+      const folders = [];
+      for (const r of resources) {
+        if (!r || typeof r !== "object") continue;
+        const uriOrPath =
+          r.gitFolder?.folderUri ||
+          r.localFolder?.folderUri ||
+          r.folder?.folderUri ||
+          r.folderUri ||
+          r.localFolder?.path ||
+          r.path;
+        const resolved = extractFolderPath(uriOrPath);
+        if (resolved && !folders.includes(resolved)) {
+          folders.push(resolved);
+        }
+      }
+      if (folders.length === 0) continue;
+
+      const projName =
+        typeof parsed?.name === "string" ? parsed.name.trim() : "";
+      for (const ws of folders) {
+        if (seen.has(ws)) continue;
+        seen.add(ws);
+        const baseName = path.basename(ws) || ws;
+        const label =
+          projName && folders.length === 1
+            ? projName
+            : projName
+            ? `${projName} (${baseName})`
+            : baseName;
+        result.push({
+          workspace_dir: ws,
+          scope_dir: path.join(ws, PROJECT_SUBDIR),
+          label,
+        });
+      }
+    }
+    return result;
+  }
+
   function registerProject(workspaceDir) {
     const ws = normalizeWorkspaceDir(workspaceDir);
     if (!ws) return null;
     const scopeDir = path.join(ws, PROJECT_SUBDIR);
-    const label = path.basename(ws) || ws;
+    const agyMatch = readAntigravityProjects().find(
+      (p) => path.resolve(p.workspace_dir) === ws
+    );
+    const label = agyMatch?.label || path.basename(ws) || ws;
     const entry = {
       workspace_dir: ws,
       scope_dir: scopeDir,
@@ -280,6 +378,10 @@ export function createStorage({
     };
     const seen = new Set([globalCanon]);
     const items = [];
+    const agyProjects = readAntigravityProjects();
+    const agyLabelByWs = new Map(
+      agyProjects.map((p) => [path.resolve(p.workspace_dir), p.label])
+    );
 
     const addWorkspace = (wsDir, labelOverride) => {
       const ws = normalizeWorkspaceDir(wsDir);
@@ -295,13 +397,16 @@ export function createStorage({
       items.push({
         scope_dir: scopeDir,
         workspace_dir: ws,
-        label: labelOverride || path.basename(ws) || ws,
+        label: labelOverride || agyLabelByWs.get(ws) || path.basename(ws) || ws,
         is_global: false,
       });
     };
 
     for (const extra of extraWorkspaceDirs || []) {
       addWorkspace(extra);
+    }
+    for (const p of agyProjects) {
+      addWorkspace(p.workspace_dir, p.label);
     }
     for (const p of readProjects()) {
       addWorkspace(p.workspace_dir, p.label);
@@ -343,6 +448,17 @@ export function createStorage({
         workspace_dir: null,
         label: "Global (Excalidraw)",
         is_global: true,
+      };
+    }
+    const agyFound = readAntigravityProjects().find(
+      (p) => path.resolve(p.scope_dir) === resolved
+    );
+    if (agyFound) {
+      return {
+        scope_dir: resolved,
+        workspace_dir: agyFound.workspace_dir,
+        label: agyFound.label,
+        is_global: false,
       };
     }
     const projects = readProjects();
