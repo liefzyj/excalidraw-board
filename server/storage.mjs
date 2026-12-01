@@ -405,10 +405,11 @@ export function createStorage({
     for (const extra of extraWorkspaceDirs || []) {
       addWorkspace(extra);
     }
-    for (const p of agyProjects) {
-      addWorkspace(p.workspace_dir, p.label);
-    }
     for (const p of readProjects()) {
+      const ws = normalizeWorkspaceDir(p.workspace_dir);
+      addWorkspace(p.workspace_dir, (ws && agyLabelByWs.get(ws)) || p.label);
+    }
+    for (const p of agyProjects) {
       addWorkspace(p.workspace_dir, p.label);
     }
     for (const root of settings.projectRoots || []) {

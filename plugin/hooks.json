@@ -1,0 +1,18 @@
+{
+  "excalidraw-register-workspace": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "NODE=$(command -v node || echo /opt/homebrew/bin/node); \"$NODE\" ./hooks/register-workspace.mjs",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "NODE=$(command -v node || echo /opt/homebrew/bin/node); \"$NODE\" ./hooks/register-workspace.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

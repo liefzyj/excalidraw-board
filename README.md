@@ -73,13 +73,17 @@ npm run verify:bundle
 Copy the template files from [`plugin/`](./plugin/) into your Antigravity plugins directory:
 
 ```bash
-mkdir -p ~/.gemini/config/plugins/excalidraw-board/skills/excalidraw-board
+mkdir -p ~/.gemini/config/plugins/excalidraw-board/skills/excalidraw-board ~/.gemini/config/plugins/excalidraw-board/hooks
 cp plugin/plugin.json ~/.gemini/config/plugins/excalidraw-board/plugin.json
 cp plugin/mcp_config.example.json ~/.gemini/config/plugins/excalidraw-board/mcp_config.json
+cp plugin/hooks.json ~/.gemini/config/plugins/excalidraw-board/hooks.json
+cp plugin/hooks/register-workspace.mjs ~/.gemini/config/plugins/excalidraw-board/hooks/register-workspace.mjs
 cp plugin/skills/excalidraw-board/SKILL.md ~/.gemini/config/plugins/excalidraw-board/skills/excalidraw-board/SKILL.md
 ```
 
-Whenever you open the whiteboard, the server automatically discovers your Antigravity projects live from `~/.gemini/config/projects/*.json` (using each project's configured display name), so newly created projects appear immediately in **Select Project** with zero hooks or manual registration.
+Two complementary mechanisms keep **Select Project** up to date automatically:
+- **Live discovery**: Whenever the whiteboard opens, the server reads `~/.gemini/config/projects/*.json` so newly created Antigravity projects appear immediately with their configured display name (even before sending a message).
+- **MRU ordering via `hooks.json`**: The lightweight `SessionStart` / `PreInvocation` hook records the active conversation's workspace into `${PLUGIN_DATA}/projects.json`, keeping the project you are currently chatting in pinned to the top.
 
 Edit `~/.gemini/config/plugins/excalidraw-board/mcp_config.json` and replace `/ABSOLUTE/PATH/TO/excalidraw-board` with the actual cloned directory (and use the absolute path to `node`, e.g., `/opt/homebrew/bin/node`, if `node` is not in the default GUI `PATH`):
 
